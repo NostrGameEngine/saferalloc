@@ -3,6 +3,32 @@
 SaferAlloc is a small JNI binding that provides hardened native memory allocation for java.
 The underlying implementations are platform-specific and might change over time.
 
+## Usage
+
+Add SaferAlloc, the native artifact for your target platform, and both Native Bootstrap
+modules to your application. SaferAlloc declares Native Bootstrap as `compileOnly`,
+so the application must provide `native-loader` and `native-os` at runtime.
+Use the same version for both modules. The example below uses
+[Native Bootstrap 0.1.5](https://github.com/jMonkeyEngine/native-bootstrap/releases/tag/0.1.5).
+
+For example, with Gradle on Linux x86_64:
+
+```groovy
+repositories {
+  mavenCentral()
+}
+
+dependencies {
+  implementation 'org.ngengine:saferalloc:<saferalloc-version>'
+  runtimeOnly 'org.ngengine:saferalloc-natives-linux-x86_64:<saferalloc-version>'
+  runtimeOnly 'org.jmonkeyengine:native-loader:0.1.5'
+  runtimeOnly 'org.jmonkeyengine:native-os:0.1.5'
+}
+```
+
+If your desktop application loads SaferAlloc through `java.library.path`, load
+SaferAlloc and `native-loader` with the same classloader.
+
 ## Current Platform Behavior
  
 |Platform|Underlying Allocator|Notes|

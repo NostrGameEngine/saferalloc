@@ -35,7 +35,7 @@ final class NativeLibraryLoader {
     // Resources come from natives modules, packaged at: natives/<os>/<arch>/<mapped>
     String resource = "/natives/" + os.name().toLowerCase(Locale.ROOT) + "/" + arch + "/" + mapped;
 
-    new NativeLoader(path -> System.load(path.toString()), name -> System.loadLibrary(name)).load(
+    new NativeLoader(path -> System.load(path.toString())).load(
         NativeDirectories.candidates(baseName, () -> os),
         Collections.singletonList(NativeResource.fromClasspath(NativeLibraryLoader.class, resource)));
   }

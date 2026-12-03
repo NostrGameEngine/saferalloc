@@ -26,11 +26,12 @@ class NativeLibraryLoadingTest {
 
   @Test void loadsBundledNativeFromPrivateTemp() throws Exception {
     Path temp = Files.createDirectory(root.resolve("temp"));
-    runProbe(temp, root, temp, NativeTestSupport.nativeJar(), false, 0);
+    Path extractionRoot = temp.resolve(".jme3/saferalloc");
+    runProbe(temp, root, extractionRoot, NativeTestSupport.nativeJar(), false, 0);
     // Windows may retain a loaded DLL until the process exits, after JVM cleanup hooks run.
     if (OperatingSystems.detect() != OperatingSystem.WINDOWS) {
-      try (java.util.stream.Stream<Path> files = Files.list(temp)) {
-        assertEquals(0, files.count(), "Extracted files should be removed at normal JVM exit");
+      try (java.util.stream.Stream<Path> files = Files.list(extractionRoot)) {
+        assertEquals(0, files.count(), "Extraction directories should be removed at normal JVM exit");
       }
     }
   }
@@ -39,11 +40,12 @@ class NativeLibraryLoadingTest {
     Path blocked = Files.write(root.resolve("blocked-temp"), new byte[]{1});
     Path cache;
     switch (OperatingSystems.detect()) {
-      case WINDOWS: cache = root.resolve("AppData/Local/saferalloc"); break;
-      case MACOS: cache = root.resolve("Library/Caches/saferalloc"); break;
-      default: cache = root.resolve(".cache/saferalloc");
+      case WINDOWS: cache = root.resolve("AppData/Local"); break;
+      case MACOS: cache = root.resolve("Library/Caches"); break;
+      default: cache = root.resolve(".cache");
     }
-    runProbe(blocked, root, cache, NativeTestSupport.nativeJar(), false, 0);
+    Files.createDirectories(cache);
+    runProbe(blocked, root, cache.resolve(".jme3/saferalloc"), NativeTestSupport.nativeJar(), false, 0);
   }
 
   @Test void fallsBackToBootstrapHomeWhenTempAndCacheAreUnusable() throws Exception {
@@ -51,22 +53,28 @@ class NativeLibraryLoadingTest {
     for (String cache : Arrays.asList("Library", "AppData", ".cache")) {
       Files.write(root.resolve(cache), new byte[]{1});
     }
-    runProbe(blocked, root, root.resolve(".jme3/natives/saferalloc"), NativeTestSupport.nativeJar(), false, 0);
+    runProbe(blocked, root, root.resolve(".jme3/saferalloc"), NativeTestSupport.nativeJar(), false, 0);
   }
 
   @Test void honorsNativeBootstrapOverridesWithTheRebrandedLoader() throws Exception {
     Path blocked = Files.write(root.resolve("blocked"), new byte[]{1});
     Path home = root.resolve("override-home");
-    runProbe(blocked, blocked, home.resolve(".custom/natives/saferalloc"), NativeTestSupport.nativeJar(), false, 0,
+    runProbe(blocked, blocked, home.resolve(".custom/saferalloc"), NativeTestSupport.nativeJar(), false, 0,
         "-Dnatives.tempDir=" + blocked, "-Dnatives.cacheDir=" + blocked,
         "-Dnatives.userHome=" + home, "-Dnatives.namespace=.custom");
   }
 
-  @Test void preservesAllDestinationFailures() throws Exception {
-    Path blocked = Files.write(root.resolve("blocked"), new byte[]{1});
-    String output = runProbe(blocked, blocked, null, NativeTestSupport.nativeJar(), false, 1);
+  @Test void reportsEachConfiguredDestinationFailure() throws Exception {
+    Path temp = Files.createFile(root.resolve("blocked-temp"));
+    Path cache = Files.createFile(root.resolve("blocked-cache"));
+    Path home = Files.createFile(root.resolve("blocked-home"));
+    String output = runProbe(temp, home, null, null, false, 1,
+        "-Dnatives.tempDir=" + temp, "-Dnatives.cacheDir=" + cache, "-Dnatives.userHome=" + home,
+        "-Dnatives.withOsLibraries=false");
     assertTrue(output.contains("Native loading failed"), output);
-    assertEquals(4, output.split("Suppressed:", -1).length - 1, output);
+    for (Path base : Arrays.asList(temp, cache, home)) {
+      assertTrue(output.contains("Native load attempt failed for " + base.resolve(".jme3/saferalloc")), output);
+    }
   }
 
   @Test void loadsWithoutMountMetadataOrUserNameLookup() throws Exception {

@@ -34,8 +34,9 @@ class NativeDirectoryIntegrationTest {
     Path first = createDirectory(root);
     Path second = createDirectory(root);
     assertNotEquals(first, second);
-    assertEquals(root.toRealPath(), first.getParent());
-    assertEquals(root.toRealPath(), second.getParent());
+    Path extractionRoot = root.toRealPath().resolve(".jme3/saferalloc");
+    assertEquals(extractionRoot, first.getParent());
+    assertEquals(extractionRoot, second.getParent());
     if (Files.getFileAttributeView(first, PosixFileAttributeView.class) != null) {
       Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(first);
       assertFalse(permissions.contains(PosixFilePermission.GROUP_WRITE));
@@ -104,7 +105,7 @@ class NativeDirectoryIntegrationTest {
       return;
     }
     Path directory = createDirectory(protectedParent);
-    assertEquals(protectedParent.toRealPath(), directory.getParent());
+    assertEquals(protectedParent.toRealPath().resolve(".jme3/saferalloc"), directory.getParent());
     assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(directory));
   }
 }

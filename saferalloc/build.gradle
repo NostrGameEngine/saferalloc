@@ -1,9 +1,11 @@
 description = 'Core Java API'
 
 dependencies {
-  implementation "org.jmonkeyengine:native-loader:${rootProject.nativeBootstrapVersion}"
-  implementation "org.jmonkeyengine:native-os:${rootProject.nativeBootstrapVersion}"
+  compileOnly "org.jmonkeyengine:native-loader:${rootProject.nativeBootstrapVersion}"
+  compileOnly "org.jmonkeyengine:native-os:${rootProject.nativeBootstrapVersion}"
 
+  testImplementation "org.jmonkeyengine:native-loader:${rootProject.nativeBootstrapVersion}"
+  testImplementation "org.jmonkeyengine:native-os:${rootProject.nativeBootstrapVersion}"
   testImplementation platform('org.junit:junit-bom:5.10.2')
   testImplementation 'org.junit.jupiter:junit-jupiter'
   testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'

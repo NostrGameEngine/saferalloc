@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  NGE_CAN_PUBLISH_SNAPSHOT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'NostrGameEngine/saferalloc' && vars.NGE_PUBLISH_SNAPSHOTS == 'true' }}
+
 jobs:
   publish:
     strategy:
@@ -81,7 +84,7 @@ jobs:
 
 
       - name: Publish snapshot to Maven Central snapshots
-        if: github.event_name == 'push' && github.repository == 'NostrGameEngine/saferalloc'
+        if: env.NGE_CAN_PUBLISH_SNAPSHOT == 'true'
         shell: bash
         env:
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
@@ -101,7 +104,7 @@ jobs:
             saferalloc/build/reports/tests/test/
 
       - name: Verify native publication locally
-        if: github.event_name != 'push' || github.repository != 'NostrGameEngine/saferalloc'
+        if: env.NGE_CAN_PUBLISH_SNAPSHOT != 'true'
         shell: bash
         run: |
           ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :${{ matrix.module }}:publishToMavenLocal
@@ -136,7 +139,7 @@ jobs:
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Publish core snapshot
-        if: github.event_name == 'push' && github.repository == 'NostrGameEngine/saferalloc'
+        if: env.NGE_CAN_PUBLISH_SNAPSHOT == 'true'
         shell: bash
         env:
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
@@ -147,7 +150,7 @@ jobs:
           ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :saferalloc:publishToSonatype
 
       - name: Verify core publication locally
-        if: github.event_name != 'push' || github.repository != 'NostrGameEngine/saferalloc'
+        if: env.NGE_CAN_PUBLISH_SNAPSHOT != 'true'
         shell: bash
         run: |
           ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :saferalloc:publishToMavenLocal

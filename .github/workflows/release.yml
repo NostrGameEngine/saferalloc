@@ -86,6 +86,7 @@ jobs:
 
       - name: Publish release to Maven Central
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ github.event_name == 'release' && secrets.NGE_MAVEN_PUBLISH_TOKEN || '' }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -96,7 +97,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == release ]]; then
             staging_task=closeAndReleaseSonatypeStagingRepository
           fi
-          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :${{ matrix.module }}:publishToSonatype "$staging_task" --info
+          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :${{ matrix.module }}:publishToSonatype "$staging_task" --info ${{ github.event_name == 'release' && secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && format(':{0}:publishAllPublicationsToNgeRegistryRepository', matrix.module) || '' }}
 
       - name: Publish release to GitHub Packages
         env:
@@ -142,6 +143,7 @@ jobs:
 
       - name: Publish core release to Maven Central
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ github.event_name == 'release' && secrets.NGE_MAVEN_PUBLISH_TOKEN || '' }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -152,7 +154,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == release ]]; then
             staging_task=closeAndReleaseSonatypeStagingRepository
           fi
-          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :saferalloc:publishToSonatype "$staging_task" --info
+          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :saferalloc:publishToSonatype "$staging_task" --info ${{ github.event_name == 'release' && secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && ':saferalloc:publishAllPublicationsToNgeRegistryRepository' || '' }}
 
       - name: Publish core release to GitHub Packages
         env:

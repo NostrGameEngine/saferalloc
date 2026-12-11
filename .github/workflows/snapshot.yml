@@ -87,12 +87,13 @@ jobs:
         if: env.NGE_CAN_PUBLISH_SNAPSHOT == 'true'
         shell: bash
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :${{ matrix.module }}:publishToSonatype
+          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :${{ matrix.module }}:publishToSonatype ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && format(':{0}:publishAllPublicationsToNgeRegistryRepository', matrix.module) || '' }}
 
       - name: Upload core test reports
         if: always()
@@ -142,12 +143,13 @@ jobs:
         if: env.NGE_CAN_PUBLISH_SNAPSHOT == 'true'
         shell: bash
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :saferalloc:publishToSonatype
+          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :saferalloc:publishToSonatype ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && ':saferalloc:publishAllPublicationsToNgeRegistryRepository' || '' }}
 
       - name: Verify core publication locally
         if: env.NGE_CAN_PUBLISH_SNAPSHOT != 'true'

@@ -1,0 +1,86 @@
+name: Publish release candidate
+run-name: Candidate ${{ inputs.request }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request: {type: string, required: true}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'NostrGameEngine/saferalloc' && github.ref_type == 'tag' && endsWith(github.ref_name, '-RC')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            module: saferalloc
+          - os: ubuntu-latest
+            module: saferalloc-natives-linux-x86_64
+          - os: ubuntu-latest
+            module: saferalloc-natives-android
+          - os: ubuntu-24.04-arm
+            module: saferalloc-natives-linux-aarch64
+          - os: windows-latest
+            module: saferalloc-natives-windows-x86_64
+          - os: windows-11-arm
+            module: saferalloc-natives-windows-aarch64
+          - os: macos-15-intel
+            module: saferalloc-natives-macos-x86_64
+          - os: macos-latest
+            module: saferalloc-natives-macos-aarch64
+          - os: macos-latest
+            module: saferalloc-natives-ios
+
+    runs-on: ${{ matrix.os }}
+    environment: release-candidate
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - uses: android-actions/setup-android@v3
+        if: matrix.module == 'saferalloc-natives-android'
+        with:
+          packages: platform-tools
+      - name: Install Android NDK
+        if: matrix.module == 'saferalloc-natives-android'
+        shell: bash
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Compute Maven version
+        shell: bash
+        env:
+          NGE_RC_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$NGE_RC_TAG" =~ ^v?[0-9][0-9A-Za-z]*([.-][0-9A-Za-z]+)*-RC$ ]]
+          version=${NGE_RC_TAG%-RC}
+          printf 'NGE_RC_VERSION=%s\n' "${version#v}" >> "$GITHUB_ENV"
+      - name: Run platform tests
+        shell: bash
+        run: ./gradlew --no-daemon -PreleaseCandidate=true -PVERSION_NAME="$NGE_RC_VERSION" :saferalloc:test
+      - name: Publish to NGE staging
+        shell: bash
+        env:
+          MODULE: ${{ matrix.module }}
+          ORG_GRADLE_PROJECT_ngeStagingUsername: ${{ secrets.NGE_STAGING_USERNAME }}
+          ORG_GRADLE_PROJECT_ngeStagingPassword: ${{ secrets.NGE_STAGING_PASSWORD }}
+        run: |
+          : "${ORG_GRADLE_PROJECT_ngeStagingUsername:?Staging username is not configured}"
+          : "${ORG_GRADLE_PROJECT_ngeStagingPassword:?Staging password is not configured}"
+          ./gradlew --no-daemon -PreleaseCandidate=true -PVERSION_NAME="$NGE_RC_VERSION" ":${MODULE}:publishAllPublicationsToNgeStagingRepository"

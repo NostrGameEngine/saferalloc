@@ -2,14 +2,19 @@ plugins {
   id 'io.github.gradle-nexus.publish-plugin' version '2.0.0'
 }
 
+apply from: 'gradle/nge-release-repositories.gradle'
+
 group = (findProperty('GROUP') ?: 'org.ngengine')
 version = (findProperty('VERSION_NAME') ?: '0.1.0-SNAPSHOT')
+if (ngeReleaseCandidate && version.toString() =~ /(?i)-(SNAPSHOT|RC)(?:$|[-.])/) {
+  throw new GradleException('Set -PVERSION_NAME to the final artifact version for an RC build')
+}
 
 ext.nativeBootstrapVersion = '0.1.5'
 
 allprojects {
   repositories {
-    mavenCentral()
+    rootProject.ngeDependencyRepositories(delegate, rootProject.version.toString().endsWith('-SNAPSHOT'))
   }
 }
 
@@ -84,6 +89,10 @@ subprojects {
     }
 
     repositories {
+      if (rootProject.ngeReleaseCandidate) {
+        rootProject.ngeStagingPublication(delegate)
+        return
+      }
       maven {
         name = 'GitHubPackages'
         url = uri("https://maven.pkg.github.com/${System.getenv('GITHUB_REPOSITORY') ?: 'NostrGameEngine/saferalloc'}")
@@ -108,7 +117,7 @@ subprojects {
   }
 }
 
-nexusPublishing {
+if (!ngeReleaseCandidate) nexusPublishing {
   repositories {
     sonatype {
       nexusUrl = uri('https://ossrh-staging-api.central.sonatype.com/service/local/')

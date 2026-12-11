@@ -69,27 +69,16 @@ jobs:
 
       - name: Compute version
         shell: bash
+        env:
+          REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${{ github.event.release.tag_name }}"
-          fi
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          if [ -z "$TAG" ]; then
-            echo "Unable to determine release tag" >&2
+          TAG="${REQUESTED_TAG:-$GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9][0-9A-Za-z]*([.-][0-9A-Za-z]+)*$ || "${VERSION^^}" == *-SNAPSHOT ]]; then
+            echo "Expected a stable release version" >&2
             exit 1
           fi
-          echo "VERSION=${TAG#v}" >> $GITHUB_ENV
-
-      - name: Validate release version
-        shell: bash
-        run: |
-          if [[ "${VERSION}" == *-SNAPSHOT ]]; then
-            echo "Release workflow resolved VERSION=${VERSION}, which is a snapshot. Refusing Central release publish." >&2
-            exit 1
-          fi
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
 
       - name: Run core tests (uses platform natives dependency)
         shell: bash
@@ -103,7 +92,11 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
         shell: bash
         run: |
-          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :${{ matrix.module }}:publishToSonatype closeSonatypeStagingRepository --info
+          staging_task=closeSonatypeStagingRepository
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            staging_task=closeAndReleaseSonatypeStagingRepository
+          fi
+          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :${{ matrix.module }}:publishToSonatype "$staging_task" --info
 
       - name: Publish release to GitHub Packages
         env:
@@ -133,27 +126,16 @@ jobs:
 
       - name: Compute version
         shell: bash
+        env:
+          REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${{ github.event.release.tag_name }}"
-          fi
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          if [ -z "$TAG" ]; then
-            echo "Unable to determine release tag" >&2
+          TAG="${REQUESTED_TAG:-$GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9][0-9A-Za-z]*([.-][0-9A-Za-z]+)*$ || "${VERSION^^}" == *-SNAPSHOT ]]; then
+            echo "Expected a stable release version" >&2
             exit 1
           fi
-          echo "VERSION=${TAG#v}" >> $GITHUB_ENV
-
-      - name: Validate release version
-        shell: bash
-        run: |
-          if [[ "${VERSION}" == *-SNAPSHOT ]]; then
-            echo "Release workflow resolved VERSION=${VERSION}, which is a snapshot. Refusing Central release publish." >&2
-            exit 1
-          fi
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
 
       - name: Run core tests (Linux)
         run: ./gradlew -PVERSION_NAME="${VERSION}" :saferalloc:test
@@ -164,8 +146,13 @@ jobs:
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+        shell: bash
         run: |
-          ./gradlew --no-daemon -PVERSION_NAME=${VERSION} :saferalloc:publishToSonatype closeSonatypeStagingRepository --info
+          staging_task=closeSonatypeStagingRepository
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            staging_task=closeAndReleaseSonatypeStagingRepository
+          fi
+          ./gradlew --no-daemon -PVERSION_NAME="$VERSION" :saferalloc:publishToSonatype "$staging_task" --info
 
       - name: Publish core release to GitHub Packages
         env:
